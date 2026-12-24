@@ -57,15 +57,29 @@
 
 ## 安装
 
-需要 macOS 26 和 Swift 6。没装 Xcode 也行，有命令行工具就能编译（`xcode-select --install`）。
+需要 macOS 26 或更新。装好后没有 Dock 图标，在菜单栏里找。
+
+### 直接下载
+
+1. 到 [Releases](https://github.com/Rayden-Lei/TickerBar/releases/latest) 下载 `TickerBar-版本号.zip`，解压后把 `TickerBar.app` 拖进"应用程序"。
+2. 第一次打开会被系统拦下，因为没有做苹果的付费签名和公证。去"系统设置 → 隐私与安全性"，拉到最下面点"仍要打开"。
+
+不想点的话，也可以在终端里去掉下载标记再打开：
+
+```sh
+xattr -dr com.apple.quarantine /Applications/TickerBar.app
+```
+
+### 自己编译
+
+需要 Swift 6。没装 Xcode 也行，有命令行工具就能编译（`xcode-select --install`）。自己编译的不会被系统拦。
 
 ```sh
 git clone https://github.com/Rayden-Lei/TickerBar.git
 cd TickerBar
-sh scripts/build-app.sh --install
+sh scripts/build-app.sh --install    # 装到 ~/Applications 并打开
+sh scripts/build-app.sh --zip        # 或者只打一个发布用的压缩包
 ```
-
-会编译并装到 `~/Applications/TickerBar.app`，然后自动打开。它没有 Dock 图标，在菜单栏里找。
 
 ## 怎么用
 
