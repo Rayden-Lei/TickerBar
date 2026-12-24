@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TickerBar：住在 Mac 菜单栏里的行情</title>
+<meta name="description" content="Mac 菜单栏行情工具，看 A 股、港股、美股和全球指数。悬浮看分时，点开看面板，到价弹通知。免费开源，数据只存在自己的电脑上。">
+<meta name="theme-color" content="#ffffff">
+<meta property="og:type" content="website">
+<meta property="og:title" content="TickerBar：住在 Mac 菜单栏里的行情">
+<meta property="og:description" content="看 A 股、港股、美股和全球指数。免费开源，数据只存在自己的电脑上。">
+<meta property="og:url" content="https://tickerbar.qsworker.top/">
+<meta property="og:image" content="https://tickerbar.qsworker.top/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://tickerbar.qsworker.top/">
+<link rel="icon" href="favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="fonts/heading.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+
+<header class="nav">
+  <a class="brand" href="#top"><img src="img/icon.webp" width="34" height="34" alt="">TickerBar</a>
+  <nav aria-label="页内导航">
+    <a href="#hover">气泡</a>
+    <a href="#alerts">提醒</a>
+    <a href="#holdings">持仓</a>
+    <a href="#privacy">隐私</a>
+    <a href="#install">安装</a>
+  </nav>
+  <a class="github" href="https://github.com/Rayden-Lei/TickerBar">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2 0 1.9 1.2 1.9 1.2 1 1.8 2.8 1.3 3.5 1 0-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.3-3.1-.2-.4-.6-1.6 0-3.2 0 0 1-.3 3.4 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.6.2 2.8 0 3.2.9.8 1.3 1.9 1.3 3.2 0 4.6-2.8 5.6-5.5 5.9.5.4.9 1 .9 2.2v3.3c0 .3.1.7.8.6A12 12 0 0 0 12 .3"/></svg>
+    GitHub
+  </a>
+</header>
+
+<main id="main">
+<section class="hero" id="top">
+  <svg class="ribbon" aria-hidden="true"></svg>
+  <div class="copy">
+    <h1>抬头<br>就是行情</h1>
+    <p class="lead">TickerBar 住在 Mac 菜单栏里，看 A 股、港股、美股和全球指数。</p>
+    <div class="actions">
+      <a class="button" href="TickerBar-1.0.0.zip" download>下载 Mac 版</a>
+      <a class="plain" href="https://github.com/Rayden-Lei/TickerBar/releases/latest">从 GitHub 下载</a>
+    </div>
+    <p class="meta">免费开源，2.7 MB。需要 macOS 26 或更新，Apple 芯片和 Intel 都行。</p>
+  </div>
+
+  <div class="mac">
+    <div class="lid">
+      <div class="screen">
+        <svg class="ribbon inside" aria-hidden="true"></svg>
+        <div class="menubar">
+          <span class="menus" aria-hidden="true"><b>访达</b><i>文件</i><i>编辑</i><i>显示</i><i>前往</i></span>
+          <button class="ticker" id="ticker" type="button" aria-expanded="true" aria-controls="panel"></button>
+          <svg class="wifi" viewBox="0 0 16 12" width="16" height="12" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M1.4 4.4a9.6 9.6 0 0 1 13.2 0M4 7.2a5.8 5.8 0 0 1 8 0"/><circle cx="8" cy="10" r="1.3" fill="currentColor"/></svg>
+          <span class="clock" aria-hidden="true">15:00</span>
+        </div>
+        <div class="bubble" id="bubble" hidden><img src="img/bubble-600519.webp" width="222" height="154" alt=""></div>
+        <div class="panel" id="panel" role="group" aria-label="TickerBar 面板示例">
+          <img src="img/watch.webp" width="336" height="570" alt="A 股页：三大指数、涨跌家数和自选股">
+          <div class="spots"></div>
+        </div>
+      </div>
+    </div>
+    <div class="base"></div>
+  </div>
+  <p class="hint">屏幕里的 TickerBar 能直接玩：点股票看分时和日 K，点右上角的小条收起面板，再把鼠标停上去。数据是 2026 年 12 月 23 日收盘的示例。</p>
+</section>
+
+<section class="hover" id="hover">
+  <h2>停一下，看懂今天</h2>
+  <p class="sub">鼠标停在菜单栏上 0.2 秒，弹出一张小图。路过不会弹。</p>
+  <div class="anatomy">
+    <img src="img/bubble-600519.webp" width="444" height="308" loading="lazy" alt="气泡示例：贵州茅台现价 1535.84，涨 0.38%，下面是分时、均价线、成交量和量能对比">
+    <ul>
+      <li class="left" style="--at: 9.5%">现价和涨跌幅，右边对照大盘</li>
+      <li class="left" style="--at: 33.8%">虚线是昨天收盘，上面红，下面绿</li>
+      <li class="left" style="--at: 66%">每分钟的成交量，按真实比例画</li>
+      <li class="right" style="--at: 30.4%">黄线是均价，看现价站上还是跌破</li>
+      <li class="right" style="--at: 48.7%">当天最高和最低到了多少</li>
+      <li class="right" style="--at: 90%">和昨天、前 5 天的同一时间比，是放量还是缩量</li>
+    </ul>
+  </div>
+</section>
+
+<section class="alerts" id="alerts">
+  <div class="inner">
+    <div class="kinds">
+      <h2>到价了，它叫你</h2>
+      <div class="options" role="radiogroup" aria-label="提醒的种类"></div>
+    </div>
+    <div class="desk">
+      <div class="note" aria-live="polite">
+        <img src="img/icon.webp" width="44" height="44" alt="">
+        <div><b class="note-title"></b><span class="note-body"></span></div>
+        <time>现在</time>
+      </div>
+      <p class="explain"></p>
+      <p class="caution">Mac 睡着了或者程序没开，就不会响。真要止损，还是在券商那边设条件单。</p>
+    </div>
+  </div>
+</section>
+
+<section class="holdings" id="holdings">
+  <div class="panel still" id="hold">
+    <img src="img/hold-masked.webp" width="336" height="546" loading="lazy" alt="持仓页示例，金额打码">
+    <div class="spots"></div>
+  </div>
+  <div class="text">
+    <h2>每笔买卖记一条，<br>剩下的它算</h2>
+    <p>手里已有的股票先录成底仓，以后每次买卖记一笔。做 T 赚的钱会摊进成本，今天赚了多少、还能卖多少股，不用自己按计算器。</p>
+    <p>金额默认打码，点一下图里的眼睛才显示，收起面板又遮回去。</p>
+    <p>港股和美股只看行情，不记买卖。</p>
+  </div>
+</section>
+
+<section class="keys" id="keys">
+  <h2>不用鼠标也行</h2>
+  <div class="strip"><div class="ticker big" aria-hidden="true"></div></div>
+  <div class="caps">
+    <button type="button" data-act="previous"><span><kbd>⌃</kbd><kbd>⌥</kbd><kbd>←</kbd></span>上一只</button>
+    <button type="button" data-act="next"><span><kbd>⌃</kbd><kbd>⌥</kbd><kbd>→</kbd></span>下一只</button>
+    <button type="button" data-act="hide"><span><kbd>⌃</kbd><kbd>⌥</kbd><kbd>H</kbd></span>藏起来，再按一次回来</button>
+  </div>
+  <p class="sub">在这个页面上按也有用。三组键都能在设置里换。</p>
+</section>
+
+<section class="privacy" id="privacy">
+  <div class="inner">
+    <h2>你买了什么，<br>只有这台 Mac 知道</h2>
+    <ul>
+      <li>没有账号，没有统计，也没有我们的服务器。</li>
+      <li>自选、买卖记录和提醒都存在你自己的电脑里，不会上传。</li>
+      <li>联网只为取行情，发出去的只有股票代码和搜索框里打的字。</li>
+    </ul>
+    <p>代码全部公开，<a href="https://github.com/Rayden-Lei/TickerBar">可以自己看</a>。</p>
+  </div>
+</section>
+
+<section class="install" id="install">
+  <h2>装上只要一分钟</h2>
+  <ol>
+    <li><b>下载并解压</b><span>把 TickerBar 拖进"应用程序"。</span></li>
+    <li><b>第一次打开会被系统拦下</b><span>因为没有做苹果的付费签名。去"系统设置 → 隐私与安全性"，拉到最下面点"仍要打开"。</span></li>
+    <li><b>抬头，在菜单栏里找它</b><span>它没有 Dock 图标。按住 ⌘ 可以把它拖到顺手的位置。</span></li>
+  </ol>
+  <div class="actions">
+    <a class="button" href="TickerBar-1.0.0.zip" download>下载 Mac 版</a>
+    <a class="plain" href="https://github.com/Rayden-Lei/TickerBar/releases/latest">从 GitHub 下载</a>
+  </div>
+  <details>
+    <summary>想自己编译</summary>
+    <p>需要 Swift 6，没装 Xcode 也行，有命令行工具就能编译。自己编译的不会被系统拦。</p>
+    <div class="code"><pre><code>git clone https://github.com/Rayden-Lei/TickerBar.git
+cd TickerBar
+sh scripts/build-app.sh --install</code></pre><button type="button" class="copy-code">复制</button></div>
+  </details>
+</section>
+</main>
+
+<footer>
+  <p>行情来自腾讯财经和东方财富的公开网页接口，可能延迟或出错，不构成投资建议。本项目和它们以及任何券商都没有关系。</p>
+  <p><a href="https://github.com/Rayden-Lei/TickerBar">GitHub</a><a href="https://github.com/Rayden-Lei/TickerBar/issues">提问题</a><a href="https://github.com/Rayden-Lei/TickerBar/blob/main/LICENSE">MIT 许可证</a></p>
+</footer>
+</body>
+</html>

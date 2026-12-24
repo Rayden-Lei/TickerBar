@@ -11,6 +11,8 @@
 
 ![TickerBar](docs/images/banner.jpg)
 
+**官网：<https://tickerbar.qsworker.top>**，页面里的面板可以直接点着玩。
+
 ## 功能
 
 | | |
