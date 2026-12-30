@@ -85,10 +85,11 @@ struct IndexTrend: View {
     @ViewBuilder private func ruler(_ clock: MarketClock, _ point: MinutePoint?, _ prev: Double) -> some View {
         HStack(spacing: 8) {
             if let point {
-                let move = (point.price / prev - 1) * 100
+                // 没有昨收（报价缺失）时不算涨跌幅，免得显示 +inf%
+                let move = prev > 0 ? (point.price / prev - 1) * 100 : nil
                 Text(clock.label(minute: point.minute)).text(11, .semibold)
-                Text(Format.fixed(point.price, 2)).text(11, .medium, Theme.trend(move))
-                Text(Format.signed(move, 2, "%")).text(11, .medium, Theme.trend(move))
+                Text(Format.fixed(point.price, 2)).text(11, .medium, move.map { Theme.trend($0) } ?? Theme.ink)
+                if let move { Text(Format.signed(move, 2, "%")).text(11, .medium, Theme.trend(move)) }
                 Spacer(minLength: 0)
             } else {
                 Text(clock.label(minute: 0)).text(11, .regular, Theme.ink3)
