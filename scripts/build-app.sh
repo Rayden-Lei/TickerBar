@@ -4,7 +4,7 @@
 #   --zip      同时支持 Apple 芯片和 Intel，另外压成 build/TickerBar-版本号.zip，发布用
 set -e
 cd "$(dirname "$0")/.."
-VERSION=1.0.0
+VERSION=1.0.1
 APP=build/TickerBar.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
