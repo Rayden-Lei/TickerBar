@@ -33,13 +33,27 @@ public final class AppModel {
     var route = Route.list {
         didSet {
             guard route != oldValue else { return }
+            // 表单只属于它所在的页面，离开就收掉，免得残留到别的页面
+            if case .stock(let old) = oldValue, alertForm?.symbol == old { alertForm = nil }
+            if route != .list { aliasForm = nil }
             // 日 K 的长短换股票时保留，方便对比；其余回到默认
             if case .stock(let symbol) = route { minuteWindow = .minute(symbol.market) }
             dayWindow.showLatest()
         }
     }
-    var scope = Scope.mainland
-    var tab = ListTab.watch
+    var scope = Scope.mainland {
+        didSet {
+            guard scope != oldValue else { return }
+            aliasForm = nil // 换了一页，原来那只股票的改代号输入框就不在界面上了
+        }
+    }
+    var tab = ListTab.watch {
+        didSet {
+            guard tab != oldValue else { return }
+            // 两个页签各管各的表单，切走就收掉
+            if tab == .watch { tradeForm = nil } else { aliasForm = nil }
+        }
+    }
     /// 首页那条大走势画哪个指数，两页各记各的
     private var mainlandIndex = Symbol.shanghai
     private var worldIndex = Symbol.hangSeng
@@ -302,9 +316,13 @@ public final class AppModel {
         if route == .search || route == .settings { route = .list }
     }
 
-    /// 正在输入时不因为鼠标移开就收起面板
+    /// 正在输入时不因为鼠标移开就收起面板。只认当前页面看得见的表单，留在别的页面上的不算
     var isEditing: Bool {
-        tradeForm != nil || alertForm != nil || aliasForm != nil || route == .search || route == .settings
+        switch route {
+        case .search, .settings: true
+        case .stock(let symbol): alertForm?.symbol == symbol
+        case .list: (tab == .hold && tradeForm != nil) || (tab == .watch && aliasForm != nil)
+        }
     }
 }
 
