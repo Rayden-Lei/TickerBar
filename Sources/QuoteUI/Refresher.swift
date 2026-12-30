@@ -18,6 +18,12 @@ final class Refresher {
     /// 每种数据上次尝试的时间，以及当时是不是在交易
     private var attempts: [String: (at: Date, live: Bool)] = [:]
     private var running = Set<String>()
+    /// 连续没返回报价的标的次数。有的代码接口永远不返回，不能让它把整个市场拖成 3 秒一轮
+    private var missingCount: [Symbol: Int] = [:]
+    /// 每种明细数据连续失败了几次。失败会退避，太多次先停掉，等下次 wake() 再试
+    private var detailFailures: [String: Int] = [:]
+    private static let maxMissingQuotes = 3
+    private static let maxDetailFailures = 5
     /// 历史数据是为哪个交易日取的。换了交易日必须重取：盘中取到的当天数据是半截的
     private var historyDay: [String: String] = [:]
     private var wakePending = false
@@ -45,6 +51,8 @@ final class Refresher {
     /// 打断等待，马上刷新：打开面板、电脑唤醒、加了新股票时用
     func wake() {
         wakePending = true
+        // 打开面板、电脑唤醒、加了新股票：给之前失败过的明细数据重新试一次
+        detailFailures.removeAll()
         nap?.cancel()
     }
 
@@ -55,14 +63,18 @@ final class Refresher {
             let mine = wanted.filter { $0.market == market }
             guard !mine.isEmpty else { return false }
             let age = lastSuccess[market].map(now.timeIntervalSince) ?? .infinity // 刚打开时一定会马上取一次
-            return live.contains(market) || (age > 3 && mine.contains { model.quotes[$0] == nil }) || age > (model.isPanelOpen ? 60 : 600)
+            // 还缺报价的才催着 3 秒重取；连续几次都没返回的代码不再算，免得一只取不到的票把整个市场拖成 3 秒一轮
+            let missing = mine.contains { model.quotes[$0] == nil && (missingCount[$0] ?? 0) < Self.maxMissingQuotes }
+            return live.contains(market) || (age > 3 && missing) || age > (model.isPanelOpen ? 60 : 600)
         }
         // 分时和报价同时取，不排队
         loadMinutes()
-        if !due.isEmpty { await loadQuotes(wanted.filter { due.contains($0.market) }, due) }
+        let attempted = !due.isEmpty
+        if attempted { await loadQuotes(wanted.filter { due.contains($0.market) }, due) }
         loadDetails()
 
-        if failures > 0 { return min(60, 3 * pow(2, Double(failures - 1))) }
+        // 只有这一轮真的发起了报价请求才按失败次数退避；没到期的空转按正常节奏
+        if attempted, failures > 0 { return min(60, 3 * pow(2, Double(failures - 1))) }
         if wanted.contains(where: { live.contains($0.market) }) { return 3 }
         return model.isPanelOpen ? 5 : 15
     }
@@ -98,6 +110,14 @@ final class Refresher {
             for (symbol, quote) in fresh {
                 model.quotes[symbol] = quote
                 model.minutes[symbol]?.extend(with: quote)
+                missingCount[symbol] = nil
+            }
+            // 没返回的记一笔：连续几次都没有就不再为它 3 秒重试（接口本来就不认识这只，或者临时漏返回）
+            for symbol in symbols where fresh[symbol] == nil {
+                missingCount[symbol, default: 0] += 1
+                if missingCount[symbol] == Self.maxMissingQuotes {
+                    NSLog("行情接口连续 %d 次没有返回 %@ 的报价，不再为它 3 秒重试", Self.maxMissingQuotes, symbol.id)
+                }
             }
             failures = 0
             for market in markets { lastSuccess[market] = Date() }
@@ -195,12 +215,24 @@ final class Refresher {
                 guard let seconds else { return }
                 // 盘中按间隔刷；刚停盘时再取一次，拿到完整的
                 guard live ? age >= seconds : last.live else { return }
-            } else if age < 20 { return }
+            } else {
+                // 没取到过或取到的不是今天的：失败就退避重试（20s、40s、80s…封顶 5 分钟），连续失败 5 次先停掉
+                let fails = detailFailures[key] ?? 0
+                guard fails < Self.maxDetailFailures else { return }
+                if age < min(300, 20 * pow(2, Double(fails))) { return }
+            }
         }
         running.insert(key)
         attempts[key] = (Date(), live)
         Task {
-            do { try await work() } catch { NSLog("取%@失败：%@", key, String(describing: error)) }
+            do {
+                try await work()
+                detailFailures[key] = nil
+            } catch {
+                let count = (detailFailures[key] ?? 0) + 1
+                detailFailures[key] = count
+                NSLog("取%@失败（连续第 %d 次）：%@", key, count, String(describing: error))
+            }
             running.remove(key)
         }
     }
