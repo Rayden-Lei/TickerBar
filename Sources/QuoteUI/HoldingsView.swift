@@ -14,6 +14,12 @@ struct HoldingsView: View {
             }
             .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 12)
             ForEach(positions, id: \.symbol) { row($0) }
+            ForEach(model.positionProblems) { problem in
+                Text("\(model.name(problem.symbol)) 的持仓算不出来：\(problem.reason)")
+                    .text(12, .regular, Theme.up)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16).padding(.bottom, 6)
+            }
             log
         }
     }
@@ -55,7 +61,7 @@ struct HoldingsView: View {
         .padding(.bottom, 10).contentShape(Rectangle())
         .onTapGesture { model.route = .stock(position.symbol) }
         .contextMenu {
-            Toggle("当天买的能卖", isOn: Binding(get: { model.item(position.symbol)?.sameDaySell ?? false }, set: { on in model.edit(position.symbol) { $0.sameDaySell = on } }))
+            Toggle("当天买的能卖", isOn: Binding(get: { model.item(position.symbol)?.sameDaySell ?? false }, set: { on in model.setSameDaySell(position.symbol, on: on) }))
         }
         .padding(.horizontal, 16)
     }

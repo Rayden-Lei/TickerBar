@@ -149,15 +149,30 @@ public final class AppModel {
     /// A 股行情所在的交易日。还没取到行情时用今天。
     var marketDay: String { quotes[.shanghai]?.day ?? MarketClock.mainland.day(of: Date()) }
 
-    func position(_ symbol: Symbol, trades: [Trade]? = nil) throws -> Position {
+    func position(_ symbol: Symbol, trades: [Trade]? = nil, sameDaySell: Bool? = nil) throws -> Position {
         try Ledger.position(symbol, trades: trades ?? saved.trades, marketDay: marketDay, calendarDay: MarketClock.mainland.day(of: Date()),
-                            sameDaySell: item(symbol)?.sameDaySell ?? false)
+                            sameDaySell: sameDaySell ?? item(symbol)?.sameDaySell ?? false)
     }
 
     /// 有记录的股票，包括今天刚清仓的（还要算今日盈亏）
     var positions: [Position] {
         var seen = Set<Symbol>()
         return saved.trades.map(\.symbol).filter { seen.insert($0).inserted }.compactMap { try? position($0) }
+    }
+
+    struct PositionProblem: Identifiable {
+        let symbol: Symbol
+        let reason: String
+        var id: Symbol { symbol }
+    }
+
+    /// 有买卖记录却算不出持仓的股票和原因。正常不该出现；真出现了也要在界面上写出来，不能让它悄悄消失
+    var positionProblems: [PositionProblem] {
+        var seen = Set<Symbol>()
+        return saved.trades.map(\.symbol).filter { seen.insert($0).inserted }.compactMap { symbol in
+            do { _ = try position(symbol); return nil }
+            catch { return PositionProblem(symbol: symbol, reason: reason(for: error)) }
+        }
     }
 
     struct Summary { var today: Decimal = 0, total: Decimal = 0, value: Decimal = 0 }
@@ -190,10 +205,24 @@ public final class AppModel {
         update { $0.trades = rest }
     }
 
-    private func check(_ trades: [Trade], _ symbol: Symbol) -> String? {
-        do { _ = try position(symbol, trades: trades); return nil }
-        catch LedgerError.oversold(let day, let available) { return "\(Format.shortDay(day)) 最多能卖 \(available) 股" }
-        catch { return "数字不对" }
+    private func check(_ trades: [Trade], _ symbol: Symbol, sameDaySell: Bool? = nil) -> String? {
+        do { _ = try position(symbol, trades: trades, sameDaySell: sameDaySell); return nil }
+        catch { return reason(for: error) }
+    }
+
+    private func reason(for error: Error) -> String {
+        if case LedgerError.oversold(let day, let available) = error { return "\(Format.shortDay(day)) 最多能卖 \(available) 股" }
+        return "数字不对"
+    }
+
+    /// 改「当天买的能卖」。关掉前按新标志把这只股票重算一遍：当天买入的已经卖了、关掉就算不通，那就不让关并说明原因
+    func setSameDaySell(_ symbol: Symbol, on: Bool) {
+        guard (item(symbol)?.sameDaySell ?? false) != on else { return }
+        if check(saved.trades, symbol, sameDaySell: on) != nil {
+            notice = "当天买入的已经卖出，不能关掉「当天买的能卖」"
+            return
+        }
+        edit(symbol) { $0.sameDaySell = on }
     }
 
     // MARK: 量能
